@@ -1,0 +1,16 @@
+name = "line-photo-nag-bot"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# 每 5 分鐘跑一次；實際何時嗆由各群組的「/時間」設定決定（台灣時間）
+[triggers]
+crons = ["*/5 * * * *"]
+
+# 執行「npx wrangler kv namespace create BOT_KV」後，把印出來的 id 貼到這裡
+[[kv_namespaces]]
+binding = "BOT_KV"
+id = "REPLACE_WITH_YOUR_KV_ID"
+
+# 憑證不要寫在這裡！用下列指令設成 secret：
+#   npx wrangler secret put LINE_CHANNEL_SECRET
+#   npx wrangler secret put LINE_CHANNEL_ACCESS_TOKEN
