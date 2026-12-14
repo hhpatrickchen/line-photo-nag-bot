@@ -36,50 +36,59 @@
 - **偵測照片**：webhook 收到 `message.type === "image"` 且傳送者是目標本人，就把「上次傳照片日期」設成今天（台灣時間）。
 - **提醒**：排程發現已過該群組的檢查時間、今天沒傳、今天還沒嗆過 → 用 push 訊息 @ 本人。每群組一天最多一則。
 
-## 部署步驟（Mac）
+## 部署步驟（全程用 iPhone 就能做）
 
-需要先裝 Node.js 18 以上（`brew install node`）。
+不需要電腦。程式由 GitHub Actions 自動部署到 Cloudflare，你只要在手機瀏覽器（Safari）裡拿到 4 組憑證、填進 GitHub 就好。
 
-### 1. 建 LINE 官方帳號與 Messaging API channel
+> 小技巧：Cloudflare 和 LINE Developers 的網頁在手機上比較擠，可以在 Safari 網址列左邊點「大小」→「要求桌面版網站」。
 
-1. 到 [LINE Developers Console](https://developers.line.biz/console/) 建 Provider → 建 **Messaging API** channel（會順便建立官方帳號）。
-2. 在 channel 的 **Basic settings** 複製 **Channel secret**。
-3. 在 **Messaging API** 分頁最下面發行 **Channel access token (long-lived)** 並複製。
-4. 到 [LINE Official Account Manager](https://manager.line.biz/) → 設定 → 回應設定：
-   - **Webhook：開啟**
-   - **自動回應訊息：關閉**（不然會跟機器人搶話）
-   - 帳號設定 → **允許加入群組**：開啟
+### 1. LINE：建立機器人，拿 2 組憑證
 
-> 這兩串憑證只貼進下一步的 `wrangler secret put`，不要寫進程式碼或傳給任何人。
+1. 打開 [LINE Developers Console](https://developers.line.biz/console/)，用 LINE 帳號登入。
+2. 建一個 Provider（名字隨便取），再建一個 **Messaging API** channel（會順便建立官方帳號）。
+3. 進到 channel → **Basic settings** 分頁，找到 **Channel secret**，長按複製，先貼到備忘錄。
+4. 切到 **Messaging API** 分頁，拉到最下面 **Channel access token (long-lived)** 按 **Issue**，複製，也貼到備忘錄。
+5. 打開 [LINE Official Account Manager](https://manager.line.biz/) → 選你的帳號 → 設定：
+   - 回應設定：**Webhook 開啟**、**自動回應訊息關閉**
+   - 帳號設定：**允許加入群組** 開啟
 
-### 2. 部署到 Cloudflare
+### 2. Cloudflare：註冊，拿 2 組憑證
 
-```bash
-cd line-photo-bot
-npm install
-npx wrangler login                       # 開瀏覽器登入 Cloudflare（沒帳號就免費註冊）
-npx wrangler kv namespace create BOT_KV  # 把印出的 id 貼到 wrangler.toml 的 REPLACE_WITH_YOUR_KV_ID
-npx wrangler secret put LINE_CHANNEL_SECRET        # 貼 Channel secret
-npx wrangler secret put LINE_CHANNEL_ACCESS_TOKEN  # 貼 access token
-npx wrangler deploy
-```
+1. 到 [dash.cloudflare.com](https://dash.cloudflare.com/sign-up) 免費註冊並登入。
+2. 左邊選單點 **Workers & Pages**，第一次進去如果要你設定 `workers.dev` 子網域，隨便取一個名字確認。
+3. **Account ID**：在 Workers & Pages 頁面右側（或網址列 `dash.cloudflare.com/` 後面那串 32 碼英數）就是，複製到備忘錄。
+4. **API Token**：右上角頭像 → **My Profile** → **API Tokens** → **Create Token** → 選範本 **Edit Cloudflare Workers** → **Use template** → Account Resources 選你的帳號、Zone Resources 選 **All zones** → **Continue to summary** → **Create Token**，複製（只會顯示一次）。
 
-部署完會印出網址，例如 `https://line-photo-nag-bot.<你的子網域>.workers.dev`。
+### 3. GitHub：把 4 組憑證填進 repo
 
-### 3. 接上 LINE
+1. 用 Safari 打開這個 repo → **Settings** → 左邊 **Secrets and variables** → **Actions**。
+2. 按 **New repository secret**，名稱要一字不差，填 4 次：
 
-1. 回 LINE Developers Console → Messaging API 分頁 → **Webhook URL** 填上面的網址 → 按 **Verify**，要顯示 Success。
+| Name | 值 |
+|---|---|
+| `LINE_CHANNEL_SECRET` | LINE 的 Channel secret |
+| `LINE_CHANNEL_ACCESS_TOKEN` | LINE 的 Channel access token |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 的 Account ID |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare 的 API Token |
+
+> 憑證只填在這裡，不要貼進程式碼、聊天或任何地方。填完可以把備忘錄裡的刪掉。
+
+### 4. 部署
+
+1. repo 上方點 **Actions** → 左邊 **Deploy to Cloudflare** → 右邊 **Run workflow** → **Run workflow**。
+2. 等 1–2 分鐘出現綠色勾勾，點進那次執行，頁面下方的 **Summary** 會寫出 **Webhook URL**（像 `https://line-photo-nag-bot.xxx.workers.dev`），長按複製。
+3. 之後只要 main 分支有更新（例如改台詞），就會自動重新部署。
+
+### 5. 接上 LINE
+
+1. 回 LINE Developers Console → **Messaging API** 分頁 → **Webhook URL** 貼上網址 → **Update** → **Verify**，要顯示 Success。
 2. 打開 **Use webhook**。
-3. 用手機掃 channel 的 QR code 加機器人好友，再把它拉進群組。
-4. 在群組輸入 `/設定目標 @某人`，再輸入 `/嗆一下` 確認有反應。
+3. 同一頁有機器人的 QR code，用 LINE 掃描加好友，再把它邀進群組。
+4. 在群組打 `/設定目標 @某人`，再打 `/嗆一下`，有回應就成功了 🎉
 
-### 看 log / 改台詞
+### 改台詞
 
-```bash
-npm run logs      # 即時看 Worker log
-npm test          # 跑測試
-npx wrangler deploy  # 改完重新部署
-```
+在 GitHub 網頁打開 `src/messages.js` → 右上鉛筆圖示編輯 → **Commit changes**，存檔後會自動重新部署。
 
 ## 假設與限制
 
